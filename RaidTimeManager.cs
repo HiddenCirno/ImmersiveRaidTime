@@ -6,6 +6,8 @@ using EFT.UI.Matchmaker;
 using HarmonyLib;
 using JsonType;
 using System;
+using System.Linq;
+using System.Reflection;
 using TMPro;
 using UnityEngine;
 using EFT.Communications;
@@ -44,7 +46,6 @@ namespace ImmersiveRaidTime
                 //根据天气组件判断是否是工厂
                 if (GameObject.Find("Weather") == null)
                 {
-                    //NotificationManagerClass.DisplayWarningNotification("当前地图（工厂/藏身处）为全室内封闭场景，无法动态调整环境天色。");
                     return;
                 }
                 //设置战局时间
@@ -185,11 +186,11 @@ namespace ImmersiveRaidTime
             private static void Postfix(LocationConditionsPanel __instance, ref RaidSettings raidSettings)
             {
                 if (__instance == null || raidSettings?.SelectedLocation == null || !CfgManager.EnableRaidTimeChanger.Value) return;
-                //去你妈的
                 if (!raidSettings.SelectedLocation.Id.Contains("factory"))
                 {
-                    //从raidSettings直接捕获时间选择器
                     IsInvertedTime = raidSettings.SelectedDateTime != EDateTime.CURR;
+                    // Write calculated hour so Fika can sync it to clients
+                    raidSettings.TimeAndWeatherSettings.HourOfDay = TimeHelper.GetDateTime().Hour;
                 }
             }
         }
@@ -231,6 +232,33 @@ namespace ImmersiveRaidTime
                 ApplyInfiniteRaidTime(true);
             }
         }
+        private static Type _fikaBackendType;
+        private static PropertyInfo _isServerProp;
+
+        private static bool IsFikaClient()
+        {
+            try
+            {
+                if (_fikaBackendType == null)
+                {
+                    foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                    {
+                        if (asm.GetName().Name != "Fika.Core") continue;
+                        _fikaBackendType = asm.GetType("Fika.Core.Main.Utils.FikaBackendUtils");
+                        break;
+                    }
+                    if (_fikaBackendType == null) return false;
+                    _isServerProp = _fikaBackendType.GetProperty("IsServer", BindingFlags.Public | BindingFlags.Static);
+                }
+                if (_isServerProp == null) return false;
+                return !(bool)_isServerProp.GetValue(null);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         //在地图加载完成前应用时间修改的Patch
         [HarmonyPatch(typeof(BaseLocalGame<EftGamePlayerOwner>), nameof(BaseLocalGame<EftGamePlayerOwner>.InitWeather))]
         public static class LocalGame_InitTime_Patch
@@ -239,20 +267,18 @@ namespace ImmersiveRaidTime
             private static void Postfix(object __instance)
             {
                 if (!CfgManager.EnableRaidTimeChanger.Value) return;
+                // Client uses the host's synced HourOfDay (set via LocationConditionsPanel_Set_Patch)
+                if (IsFikaClient()) return;
                 try
                 {
                     var targetType = __instance.GetType();
-                    //反射读取地图ID
                     var location = AccessTools.Field(targetType, "location")?.GetValue(__instance) as LocationSettings.Location;
                     if (location != null && location.Id.Contains("factory")) return;
-                    //反射读取时间控制器
                     var gameDateTime = AccessTools.Property(targetType, "GameDateTime")?.GetValue(__instance) as GameDateTime;
                     if (gameDateTime != null)
                     {
-                        //设置为当前时间
                         DateTime targetTime = TimeHelper.GetDateTime();
                         gameDateTime.Reset(targetTime, targetTime, 1f, force: true);
-                        //Console.WriteLine($"[RealRaidTime] 战局控制器时间已成功接管为: {targetTime}");
                     }
                 }
                 catch (Exception err)
