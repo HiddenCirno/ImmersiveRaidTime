@@ -1,75 +1,72 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    沉浸式战局时间 —— SPT 5.0 (BepInEx 6 / Unity IL2CPP) 版本
+
+    与旧 Mono 工程（netstandard2.1 + EscapeFromTarkov_Data\Managed）的关键差异：
+      · TargetFramework 必须是 net6.0 —— BepInEx 6 的 CoreCLR 宿主是 .NET 6.0.7
+      · IL2CPP 下没有 Managed 目录，游戏程序集是 Il2CppInterop 生成的代理程序集，
+        位于 BepInEx\interop，用通配引用一次性带上
+      · 入口基类是 BepInEx.Unity.IL2CPP.BasePlugin（不是 BaseUnityPlugin），
+        它本身不是 MonoBehaviour
+  -->
 
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-	  <OutDir>I:\TKF\BepInEx\plugins\ImmersiveRaidTime</OutDir>
-	  <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-	  <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutDir>I:\build\BepInEx\plugins\ImmersiveRaidTime</OutDir>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <NoWarn>$(NoWarn);CS0436;CS0108;CS0114;CS0649</NoWarn>
   </PropertyGroup>
 
-	<ItemGroup>
-		<Reference Include="Comfort">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Comfort.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-		<Reference Include="DissonanceVoip">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\DissonanceVoip.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-		<Reference Include="I:\TKF\BepInEx\core\0Harmony.dll">
-			<Private>False</Private>
-		</Reference>
-		<Reference Include="I:\TKF\BepInEx\core\BepInEx.dll">
-			<Private>False</Private>
-		</Reference>
+  <!-- 游戏根目录：换机器只需改这一处 -->
+  <PropertyGroup>
+    <GameDir>I:\build</GameDir>
+    <BepInExCore>$(GameDir)\BepInEx\core</BepInExCore>
+    <InteropDir>$(GameDir)\BepInEx\interop</InteropDir>
+  </PropertyGroup>
 
-		<Reference Include="I:\TKF\BepInEx\plugins\spt\*.dll">
-			<Private>False</Private>
-		</Reference>
+  <!-- BepInEx 6 宿主与运行时 -->
+  <ItemGroup>
+    <Reference Include="BepInEx.Core">
+      <HintPath>$(BepInExCore)\BepInEx.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>$(BepInExCore)\BepInEx.Unity.IL2CPP.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExCore)\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Runtime">
+      <HintPath>$(BepInExCore)\Il2CppInterop.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Il2CppInterop.Common">
+      <HintPath>$(BepInExCore)\Il2CppInterop.Common.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 
-		<Reference Include="I:\TKF\EscapeFromTarkov_Data\Managed\UnityEngine*.dll">
-			<Private>False</Private>
-		</Reference>
+  <!--
+    游戏代理程序集（Assembly-CSharp、UnityEngine.*、Comfort、TMPro、JsonType 等）。
+    通配引用：游戏更新后重新生成 interop 即可，无需逐个维护。
+  -->
+  <ItemGroup>
+    <Reference Include="$(InteropDir)\*.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
 
-		<Reference Include="I:\TKF\EscapeFromTarkov_Data\Managed\Assembly-CSharp.dll">
-			<Private>False</Private>
-		</Reference>
-
-		<Reference Include="ItemComponent.Types">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\ItemComponent.Types.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-
-		<Reference Include="Newtonsoft.Json">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Newtonsoft.Json.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-
-		<Reference Include="Sirenix.Serialization">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Sirenix.Serialization.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-
-		<Reference Include="System.Drawing.Design">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\System.Drawing.Design.dll</HintPath>
-		</Reference>
-
-		<Reference Include="System.Windows.Forms">
-			<HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\System.Windows.Forms.dll</HintPath>
-			<Private>False</Private>
-		</Reference>
-
-		<Reference Include="Unity.TextMeshPro">
-		  <HintPath>I:\TKF\EscapeFromTarkov_Data\Managed\Unity.TextMeshPro.dll</HintPath>
-		  <Private>False</Private>
-		</Reference>
-	</ItemGroup>
-
-	<ItemGroup>
-		<None Include="locales\**\*">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</None>
-	</ItemGroup>
+  <!-- 语言文件随插件一起输出（缺了它配置菜单会显示成 key 原文） -->
+  <ItemGroup>
+    <None Include="locales\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
 
 </Project>
