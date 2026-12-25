@@ -12,7 +12,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <OutDir>I:\build\BepInEx\plugins\ImmersiveRaidTime</OutDir>
